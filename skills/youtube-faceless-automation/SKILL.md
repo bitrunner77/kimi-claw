@@ -19,7 +19,7 @@ metadata:
         label: Install yt-dlp for YouTube research
       - id: pip
         kind: pip
-        package: "requests pillow moviepy openai elevenlabs google-api-python-client"
+        package: "requests pillow moviepy openai numpy"
         label: Install Python dependencies for YouTube automation
 ---
 
@@ -46,15 +46,21 @@ This skill automates the entire YouTube content creation process:
 |---------|----------|---------|----------|
 | **YouTube Data API** | `YOUTUBE_API_KEY` | Search trends, upload videos | Google Cloud Console |
 | **OpenAI** | `OPENAI_API_KEY` | Script generation, image prompts | OpenAI Dashboard |
-| **ElevenLabs** | `ELEVENLABS_API_KEY` | Voiceover generation | ElevenLabs |
-| **Pexels/Pixabay** | `PEXELS_API_KEY` | Stock footage | Pexels API |
+| **Fish Audio** | `FISH_AUDIO_API_KEY` | Voiceover (preferred) | fish.audio |
+| **ElevenLabs** | `ELEVENLABS_API_KEY` | Voiceover (alternative) | ElevenLabs |
+| **Kie AI** | `KIE_AI_API_KEY` | AI video generation with auto model selection | kie.ai |
+| **WaveSpeed** | `WAVESPEED_API_KEY` | AI video generation | wavespeed.ai |
+| **Pexels** | `PEXELS_API_KEY` | Stock footage fallback | Pexels API |
 
 Set in environment:
 ```bash
 export YOUTUBE_API_KEY="your_key"
 export OPENAI_API_KEY="your_key"
-export ELEVENLABS_API_KEY="your_key"
-export PEXELS_API_KEY="your_key"
+export FISH_AUDIO_API_KEY="your_key"      # Preferred for voice
+export KIE_AI_API_KEY="your_key"          # Preferred for video
+export WAVESPEED_API_KEY="your_key"       # Alternative for video
+export ELEVENLABS_API_KEY="your_key"      # Alternative for voice
+export PEXELS_API_KEY="your_key"          # Fallback stock footage
 ```
 
 ### System Dependencies
@@ -106,22 +112,49 @@ python3 ~/.openclaw/workspace/skills/youtube-faceless-automation/scripts/create_
 ### 4. Generate Voiceover
 
 ```bash
-# Create narration
+# Fish Audio (preferred - higher quality, lower cost)
 python3 ~/.openclaw/workspace/skills/youtube-faceless-automation/scripts/voiceover.py \
   --script=./video_001/script.txt \
-  --voice="Josh" \
+  --voice="adam" \
+  --provider=fish \
   --output=./video_001/voiceover.mp3
+
+# ElevenLabs (alternative)
+python3 ~/.openclaw/workspace/skills/youtube-faceless-automation/scripts/voiceover.py \
+  --script=./video_001/script.txt \
+  --voice="josh" \
+  --provider=elevenlabs \
+  --output=./video_001/voiceover.mp3
+
+# List available voices
+python3 scripts/voiceover.py --list-voices
 ```
 
 ### 5. Produce Video
 
 ```bash
-# Stitch everything together
+# Kie AI - Auto model selection (recommended)
 python3 ~/.openclaw/workspace/skills/youtube-faceless-automation/scripts/produce_video.py \
   --script=./video_001/script.txt \
   --voiceover=./video_001/voiceover.mp3 \
   --thumbnail=./video_001/thumbnail.png \
-  --broll-source=pexels \
+  --video-source=kie \
+  --output=./video_001/final_video.mp4
+
+# WaveSpeed AI (alternative)
+python3 ~/.openclaw/workspace/skills/youtube-faceless-automation/scripts/produce_video.py \
+  --script=./video_001/script.txt \
+  --voiceover=./video_001/voiceover.mp3 \
+  --thumbnail=./video_001/thumbnail.png \
+  --video-source=wavespeed \
+  --output=./video_001/final_video.mp4
+
+# Stock footage only (no AI generation)
+python3 ~/.openclaw/workspace/skills/youtube-faceless-automation/scripts/produce_video.py \
+  --script=./video_001/script.txt \
+  --voiceover=./video_001/voiceover.mp3 \
+  --video-source=pexels \
+  --no-ai \
   --output=./video_001/final_video.mp4
 ```
 
@@ -134,6 +167,61 @@ python3 ~/.openclaw/workspace/skills/youtube-faceless-automation/scripts/full_pi
   --topic="AI Tools That Will Replace Jobs" \
   --upload=false
 ```
+
+## AI Video Generation
+
+### Kie AI (Recommended)
+
+Kie AI automatically selects the best video generation model based on your prompt:
+
+- **Auto model selection** — Picks optimal model for each scene
+- **Style hints** — Pass mood/pacing for better results
+- **Context-aware** — Uses script content for relevant visuals
+
+```python
+# Kie AI picks from available models:
+# - Kling AI for cinematic scenes
+# - Luma Dream Machine for dynamic motion
+# - Runway Gen-3 for realistic footage
+# - Pika Labs for stylized content
+```
+
+### WaveSpeed AI
+
+WaveSpeed offers fast, consistent video generation:
+
+- **Quick generation** — ~1-2 minutes per clip
+- **720p output** — Good quality for YouTube
+- **Simple prompting** — Describe the scene, get video
+
+### Video Generation Tips
+
+1. **Specific prompts work better**: "Businessman looking at stock charts on multiple monitors" vs "finance scene"
+2. **Scene duration**: AI videos are 5-10 seconds; we stitch multiple for longer content
+3. **Fallback**: If AI fails, automatically falls back to stock footage or animated backgrounds
+4. **MoviePy stitching**: All clips assembled with smooth transitions and text overlays
+
+## Voiceover Options
+
+### Fish Audio (Preferred)
+
+| Voice | Style |
+|-------|-------|
+| `adam` | Professional male narrator |
+| `sarah` | Clear female narrator |
+| `michael` | Deep documentary voice |
+| `emma` | Warm storytelling voice |
+
+**Advantages**: Higher quality, lower cost, more natural cadence
+
+### ElevenLabs (Alternative)
+
+| Voice | Style |
+|-------|-------|
+| `josh` | Deep male, documentary |
+| `adam` | Professional male |
+| `bella` | Clear female |
+| `rachel` | Professional female |
 
 ## Directory Structure
 
@@ -232,10 +320,19 @@ video_projects/
 Adjust script word count: ~150 words = 1 minute
 
 ### Voiceover sounds robotic
-Try different ElevenLabs voices: "Adam", "Antoni", "Josh", "Sam"
+- Fish Audio: Try different reference voices
+- ElevenLabs: Adjust stability settings in script
 
-### B-roll not matching
-Use more specific search terms or manual curation
+### AI video generation fails
+- Check API key credits
+- Kie AI automatically retries with different models
+- Falls back to stock footage if AI unavailable
+- Generation takes 1-3 minutes per segment
+
+### Video segments don't match script
+- Review `script_data.json` for B-roll suggestions
+- Adjust prompts in script segments for better alignment
+- Use `--no-ai` flag to use stock footage only
 
 ### Upload fails
 Check YouTube API quota limits (10,000 units/day)
@@ -253,10 +350,14 @@ Check YouTube API quota limits (10,000 units/day)
 | Service | Cost per Video | Free Tier |
 |---------|----------------|-----------|
 | OpenAI (GPT-4) | $0.05-0.20 | Limited |
+| Fish Audio | $0.02-0.05 | 500 chars/day |
 | ElevenLabs | $0.05-0.15 | 10k chars/mo |
+| Kie AI Video | $0.10-0.30 | Limited credits |
+| WaveSpeed | $0.15-0.40 | Limited |
 | Pexels | Free | Unlimited |
 | YouTube API | Free | 10k units/day |
-| **Total** | **~$0.10-0.35** | - |
+| **Total (Fish+Kie)** | **~$0.15-0.50** | - |
+| **Total (Eleven+Wave)** | **~$0.25-0.75** | - |
 
 ## Resources
 
